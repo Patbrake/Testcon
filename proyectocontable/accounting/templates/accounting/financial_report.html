@@ -1,0 +1,126 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }} | {{ site_title|default:_("Django site admin") }}{% endblock %}
+{% block content_title %}<h1>{{ title }}</h1>{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <p class="report-navigation">
+    {% for link in report_links %}
+      <a href="{{ link.url }}">{{ link.title }}</a>{% if not forloop.last %} | {% endif %}
+    {% endfor %}
+  </p>
+
+  {% if not active_company %}
+    <p class="errornote">Selecciona una empresa en la parte superior antes de generar un reporte.</p>
+  {% else %}
+    <p>Empresa activa: <strong>{{ active_company.name }}</strong></p>
+  {% endif %}
+
+  <form method="get" class="module aligned">
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      {% if field.name != "account" or report_type == "ledger" %}
+        <div class="form-row">
+          {{ field.errors }}
+          {{ field.label_tag }}
+          {{ field }}
+        </div>
+      {% endif %}
+    {% endfor %}
+    <div class="submit-row">
+      <input type="submit" value="Ver reporte" class="default">
+      <button type="button" onclick="window.print()">Imprimir</button>
+    </div>
+  </form>
+
+  {% if report %}
+    <h2>{{ selected_company.name }} — {{ selected_period.name }}</h2>
+    {% if report_type == "financial-position" %}
+      <h3>Activos al {{ selected_period.end_date|date:"d/m/Y" }}</h3>
+      <table class="report-table">
+        <thead><tr><th>Código</th><th>Cuenta</th><th>Saldo</th></tr></thead>
+        <tbody>
+          {% for row in report.assets %}
+            <tr><td>{{ row.account.code }}</td><td>{{ row.account.name }}</td><td>{{ row.balance|floatformat:2 }}</td></tr>
+          {% empty %}<tr><td colspan="3">Sin movimientos contabilizados.</td></tr>{% endfor %}
+        </tbody>
+        <tfoot><tr><th colspan="2">Total activos</th><th>{{ report.totals.assets|floatformat:2 }}</th></tr></tfoot>
+      </table>
+      <h3>Pasivos y patrimonio</h3>
+      <table class="report-table">
+        <thead><tr><th>Código</th><th>Cuenta</th><th>Saldo</th></tr></thead>
+        <tbody>
+          {% for row in report.liabilities %}
+            <tr><td>{{ row.account.code }}</td><td>{{ row.account.name }}</td><td>{{ row.balance|floatformat:2 }}</td></tr>
+          {% endfor %}
+          {% for row in report.equity %}
+            <tr><td>{{ row.account.code }}</td><td>{{ row.account.name }}</td><td>{{ row.balance|floatformat:2 }}</td></tr>
+          {% endfor %}
+          <tr><td></td><td>Resultado acumulado no cerrado</td><td>{{ report.totals.net_result|floatformat:2 }}</td></tr>
+        </tbody>
+        <tfoot><tr><th colspan="2">Total pasivos y patrimonio</th><th>{{ report.totals.liabilities_and_equity|floatformat:2 }}</th></tr></tfoot>
+      </table>
+    {% elif report_type == "income-statement" %}
+      <h3>Ingresos</h3>
+      <table class="report-table">
+        <thead><tr><th>Código</th><th>Cuenta</th><th>Importe</th></tr></thead>
+        <tbody>
+          {% for row in report.income %}
+            <tr><td>{{ row.account.code }}</td><td>{{ row.account.name }}</td><td>{{ row.amount|floatformat:2 }}</td></tr>
+          {% empty %}<tr><td colspan="3">Sin ingresos contabilizados.</td></tr>{% endfor %}
+        </tbody>
+        <tfoot><tr><th colspan="2">Total ingresos</th><th>{{ report.income_total|floatformat:2 }}</th></tr></tfoot>
+      </table>
+      <h3>Gastos</h3>
+      <table class="report-table">
+        <thead><tr><th>Código</th><th>Cuenta</th><th>Importe</th></tr></thead>
+        <tbody>
+          {% for row in report.expenses %}
+            <tr><td>{{ row.account.code }}</td><td>{{ row.account.name }}</td><td>{{ row.amount|floatformat:2 }}</td></tr>
+          {% empty %}<tr><td colspan="3">Sin gastos contabilizados.</td></tr>{% endfor %}
+        </tbody>
+        <tfoot><tr><th colspan="2">Total gastos</th><th>{{ report.expense_total|floatformat:2 }}</th></tr></tfoot>
+      </table>
+      <h3>Resultado neto: {{ report.net_result|floatformat:2 }}</h3>
+    {% elif report_type == "trial-balance" %}
+      <table class="report-table">
+        <thead><tr><th>Código</th><th>Cuenta</th><th>Debe del período</th><th>Haber del período</th><th>Saldo deudor</th><th>Saldo acreedor</th></tr></thead>
+        <tbody>
+          {% for row in report.rows %}
+            <tr><td>{{ row.account.code }}</td><td>{{ row.account.name }}</td><td>{{ row.period_debit|floatformat:2 }}</td><td>{{ row.period_credit|floatformat:2 }}</td><td>{{ row.balance_debit|floatformat:2 }}</td><td>{{ row.balance_credit|floatformat:2 }}</td></tr>
+          {% endfor %}
+        </tbody>
+        <tfoot><tr><th colspan="2">Totales</th><th>{{ report.totals.period_debit|floatformat:2 }}</th><th>{{ report.totals.period_credit|floatformat:2 }}</th><th>{{ report.totals.balance_debit|floatformat:2 }}</th><th>{{ report.totals.balance_credit|floatformat:2 }}</th></tr></tfoot>
+      </table>
+    {% elif report_type == "journal" %}
+      <table class="report-table">
+        <thead><tr><th>Fecha</th><th>Asiento</th><th>Cuenta</th><th>Descripción</th><th>Debe</th><th>Haber</th></tr></thead>
+        <tbody>
+          {% for row in report.rows %}
+            <tr><td>{{ row.entry.entry_date|date:"d/m/Y" }}</td><td>{{ row.entry.number }}</td><td>{{ row.account.code }} - {{ row.account.name }}</td><td>{{ row.description|default:row.entry.description }}</td><td>{{ row.debit|floatformat:2 }}</td><td>{{ row.credit|floatformat:2 }}</td></tr>
+          {% empty %}<tr><td colspan="6">Sin asientos contabilizados en el período.</td></tr>{% endfor %}
+        </tbody>
+        <tfoot><tr><th colspan="4">Totales</th><th>{{ report.debit_total|floatformat:2 }}</th><th>{{ report.credit_total|floatformat:2 }}</th></tr></tfoot>
+      </table>
+    {% elif report_type == "ledger" %}
+      <h3>{{ form.cleaned_data.account.code }} - {{ form.cleaned_data.account.name }}</h3>
+      <table class="report-table">
+        <thead><tr><th>Fecha</th><th>Asiento</th><th>Descripción</th><th>Debe</th><th>Haber</th><th>Saldo deudor</th><th>Saldo acreedor</th></tr></thead>
+        <tbody>
+          {% for row in report.rows %}
+            <tr>
+              <td>{% if row.date %}{{ row.date|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+              <td>{{ row.number }}</td><td>{{ row.description }}</td>
+              <td>{{ row.debit|floatformat:2 }}</td><td>{{ row.credit|floatformat:2 }}</td>
+              <td>{{ row.balance_debit|floatformat:2 }}</td><td>{{ row.balance_credit|floatformat:2 }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot><tr><th colspan="3">Totales del período / saldo final</th><th>{{ report.period_debit|floatformat:2 }}</th><th>{{ report.period_credit|floatformat:2 }}</th><th>{{ report.ending_debit|floatformat:2 }}</th><th>{{ report.ending_credit|floatformat:2 }}</th></tr></tfoot>
+      </table>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

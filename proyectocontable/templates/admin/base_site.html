@@ -1,0 +1,28 @@
+{% extends "admin/base.html" %}
+{% load i18n %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}">{{ site_header|default:_('Administración contable') }}</a></div>
+{% endblock %}
+
+{% block welcome-msg %}
+  {% if available_companies %}
+    <form method="post" action="{% url 'switch-active-company' %}" style="display:inline-block">
+      {% csrf_token %}
+      <label for="active-company-select">Empresa activa:</label>
+      <select id="active-company-select" name="company_id">
+        <option value="">Seleccionar empresa</option>
+        {% for company in available_companies %}
+          <option value="{{ company.pk }}" {% if active_company.pk == company.pk %}selected{% endif %}>{{ company.name }}</option>
+        {% endfor %}
+      </select>
+      <input type="hidden" name="next" value="{% url 'admin:index' %}">
+      <button type="submit">Cambiar</button>
+    </form>
+  {% else %}
+    <span>No hay empresas activas.</span>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}
